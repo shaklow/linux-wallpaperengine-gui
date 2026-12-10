@@ -7,6 +7,12 @@ on:
      pull_request:
           branches:
              - dev
+     workflow_call:
+          inputs:
+               revision:
+                    description: Commit to build and test
+                    required: true
+                    type: string
 
 concurrency:
      group: check-${{ github.ref }}
@@ -22,6 +28,9 @@ jobs:
 
           steps:
              - uses: actions/checkout@v6
+               with:
+                    ref: ${{ inputs.revision || github.sha }}
+                    persist-credentials: false
 
              - name: Setup Bun
                uses: oven-sh/setup-bun@v2

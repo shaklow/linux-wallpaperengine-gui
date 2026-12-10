@@ -211,6 +211,12 @@ Run with hot-reloading:
 bun run dev
 ```
 
+### Upstream updates in the shaklow fork
+
+**Track upstream updates** checks `AzPepoze/linux-wallpaperengine-gui`'s `main` daily. When new commits merge cleanly, it builds and tests the candidate before opening a PR against the fork's `main`. Review it and use a merge commit to preserve upstream history. Merging triggers the existing Arch package workflow.
+
+Run the workflow manually with **preview** selected to check for updates and merge conflicts. Clear **preview** to run the full flow. Automatic PR creation uses the repository's built-in token and requires **Allow GitHub Actions to create and approve pull requests** in **Settings → Actions → General**. [Upstream tracking workflow](https://github.com/shaklow/linux-wallpaperengine-gui/actions/workflows/sync-upstream.yml)
+
 ## STONKS!
 
 <div align="center">
