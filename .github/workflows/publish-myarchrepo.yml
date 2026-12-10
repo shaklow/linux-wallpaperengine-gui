@@ -1,0 +1,23 @@
+name: Publish to myarchrepo
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  dispatch:
+    if: github.repository == 'shaklow/linux-wallpaperengine-gui' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Request an Arch package build
+        env:
+          GH_TOKEN: ${{ secrets.MYARCHREPO_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo '::warning::Set MYARCHREPO_DISPATCH_TOKEN for immediate builds. myarchrepo will pick up this commit on its scheduled run.'
+            exit 0
+          fi
+          gh workflow run build.yml --repo shaklow/my-arch-repo --ref main -f wallpaperengine_gui_only=true
