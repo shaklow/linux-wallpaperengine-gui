@@ -33,6 +33,14 @@
 	</SettingItem>
 
 	<SettingItem
+		label={$t('settings.advanced.syncNoctaliaColors')}
+		id="syncNoctaliaColors"
+		description={$t('settings.advanced.syncNoctaliaColorsDesc')}
+	>
+		<Toggle id="syncNoctaliaColors" bind:checked={$settingsStore.syncNoctaliaColors} />
+	</SettingItem>
+
+	<SettingItem
 		label={$t('settings.advanced.enableCustomArgs')}
 		id="customArgsEnabled"
 	>

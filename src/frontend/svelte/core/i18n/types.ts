@@ -101,6 +101,8 @@ export type I18nKey =
 	| 'settings.interaction.disableParallaxDesc'
 	| 'settings.advanced.useNativeWayland'
 	| 'settings.advanced.useNativeWaylandDesc'
+	| 'settings.advanced.syncNoctaliaColors'
+	| 'settings.advanced.syncNoctaliaColorsDesc'
 	| 'settings.advanced.enableCustomArgs'
 	| 'settings.advanced.customCommandArgs'
 	| 'settings.advanced.customCommandArgsDesc'

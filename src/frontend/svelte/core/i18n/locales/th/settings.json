@@ -103,6 +103,8 @@
 	"advanced": {
 		"useNativeWayland": "ใช้ Native Wayland",
 		"useNativeWaylandDesc": "เรียกใช้ GUI ด้วยการรองรับ Wayland แบบ Native (ต้องรีสตาร์ต)",
+		"syncNoctaliaColors": "ซิงค์สีวอลเปเปอร์ของ Noctalia",
+		"syncNoctaliaColorsDesc": "บน Wayland ให้ตั้งภาพตัวอย่างเป็นวอลเปเปอร์แบบคงที่ของ Noctalia 5 ก่อนใช้วอลเปเปอร์เคลื่อนไหว เปิดใช้การสร้างชุดสีจากวอลเปเปอร์ใน Noctalia",
 		"enableCustomArgs": "เปิดใช้อาร์กิวเมนต์เพิ่มเติม",
 		"customCommandArgs": "อาร์กิวเมนต์เพิ่มเติม",
 		"customCommandArgsDesc": "ส่งอาร์กิวเมนต์โดยตรงไปยัง backend",

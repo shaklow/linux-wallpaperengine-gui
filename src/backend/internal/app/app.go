@@ -49,7 +49,7 @@ func NewApp(options Options) *App {
 
 func (application *App) Run() {
 	// Detect and log Wayland session
-	if electron.IsWaylandSession() {
+	if display.IsWaylandSession() {
 		logger.Println("⚠️  Wayland session detected")
 	}
 

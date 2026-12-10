@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 
 	"linux-wallpaperengine-gui/src/backend/internal/config"
 	"linux-wallpaperengine-gui/src/backend/internal/logger"
@@ -17,6 +18,7 @@ import (
 
 type Service struct {
 	processManager *process.Manager
+	applyMutex     sync.Mutex
 	wallpapers     map[string]WallpaperData
 }
 
@@ -35,6 +37,9 @@ func (service *Service) KillWallpaperByFolderName(folderName string) {
 }
 
 func (service *Service) ApplyWallpapers() error {
+	service.applyMutex.Lock()
+	defer service.applyMutex.Unlock()
+
 	appConfig, err := config.ReadConfig()
 	if err != nil {
 		return err
@@ -52,6 +57,12 @@ func (service *Service) ApplyWallpapers() error {
 	service.ensureScreensConfig(&appConfig, availableScreens)
 
 	activeScreens := service.getActiveScreens(appConfig, availableScreens)
+	syncNoctaliaColors := appConfig.SyncNoctaliaColors && display.IsWaylandSession()
+	if syncNoctaliaColors && (appConfig.Layer == "" || appConfig.Layer == "background") {
+		// Noctalia's still occupies the background layer on layer-shell compositors.
+		appConfig.Layer = "bottom"
+	}
+	var noctaliaWallpapers []noctaliaWallpaper
 
 	desiredWallpapers := []struct {
 		Screen  string
@@ -89,6 +100,11 @@ func (service *Service) ApplyWallpapers() error {
 				Args    []string
 				Command string
 			}{Screen: "__SPAN__", Exec: execPath, Args: args, Command: cmdStr})
+			if syncNoctaliaColors {
+				for _, screenName := range screenNames {
+					noctaliaWallpapers = append(noctaliaWallpapers, noctaliaWallpaper{screenName, wallpaperID})
+				}
+			}
 		}
 	} else {
 		for _, screen := range activeScreens {
@@ -104,9 +120,13 @@ func (service *Service) ApplyWallpapers() error {
 				Args    []string
 				Command string
 			}{Screen: screen.Name, Exec: execPath, Args: args, Command: cmdStr})
+			if syncNoctaliaColors {
+				noctaliaWallpapers = append(noctaliaWallpapers, noctaliaWallpaper{screen.Name, wallpaperID})
+			}
 		}
 	}
 
+	syncNoctaliaWallpapers(noctaliaWallpapers)
 	service.processManager.UpdateWallpapers(desiredWallpapers)
 
 	if appConfig.HookEnabled && appConfig.WallpaperChangeCommand != "" {
@@ -381,7 +401,9 @@ func (service *Service) LoadWallpapers() (map[string]interface{}, error) {
 	if err != nil {
 		return nil, err
 	}
+	service.applyMutex.Lock()
 	service.wallpapers = wallpapers
+	service.applyMutex.Unlock()
 
 	appConfig, _ := config.GetConfig()
 	workshopPathValid := false

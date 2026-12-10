@@ -61,6 +61,7 @@ export type AppConfig = {
 	playlist?: string;
 	playlistInterval?: number;
 	nativeWayland?: boolean;
+	syncNoctaliaColors?: boolean;
 	autostart?: boolean;
 	dynamicUiTheme?: boolean;
 	dynamicSidebarTheme?: boolean;

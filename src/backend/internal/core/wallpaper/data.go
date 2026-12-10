@@ -58,6 +58,16 @@ func isWallpaperDir(dir string) bool {
 	return err == nil
 }
 
+func readWallpaperProject(dir string) (WallpaperProjectData, error) {
+	var project WallpaperProjectData
+	data, err := os.ReadFile(filepath.Join(dir, "project.json"))
+	if err != nil {
+		return project, err
+	}
+	err = json.Unmarshal(data, &project)
+	return project, err
+}
+
 // scanWallpaperDir adds every wallpaper folder under basePath to wallpapers, skipping names already present.
 func scanWallpaperDir(basePath string, wallpapers map[string]WallpaperData) error {
 	if basePath == "" {
@@ -83,13 +93,8 @@ func scanWallpaperDir(basePath string, wallpapers map[string]WallpaperData) erro
 			continue
 		}
 
-		data, err := os.ReadFile(filepath.Join(basePath, folderName, "project.json"))
+		projectData, err := readWallpaperProject(filepath.Join(basePath, folderName))
 		if err != nil {
-			continue
-		}
-
-		var projectData WallpaperProjectData
-		if err := json.Unmarshal(data, &projectData); err != nil {
 			continue
 		}
 

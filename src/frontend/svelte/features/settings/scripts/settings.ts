@@ -42,6 +42,7 @@ export interface SettingsState {
 	playlist: string;
 	playlistInterval: number;
 	nativeWayland: boolean;
+	syncNoctaliaColors: boolean;
 	autostart: boolean;
 	dynamicUiTheme: boolean;
 	dynamicSidebarTheme: boolean;
@@ -91,6 +92,7 @@ const configFieldMap: Record<string, string> = {
 	playlist: "playlist",
 	playlistInterval: "playlistInterval",
 	nativeWayland: "nativeWayland",
+	syncNoctaliaColors: "syncNoctaliaColors",
 	autostart: "autostart",
 	dynamicUiTheme: "dynamicUiTheme",
 	dynamicSidebarTheme: "dynamicSidebarTheme",

@@ -16,12 +16,6 @@ func IsRunning() bool {
 	return electronProcess != nil
 }
 
-func IsWaylandSession() bool {
-	sessionType := strings.ToLower(os.Getenv("XDG_SESSION_TYPE"))
-	waylandDisplay := os.Getenv("WAYLAND_DISPLAY")
-	return sessionType == "wayland" || waylandDisplay != ""
-}
-
 func Start() {
 	if electronProcess != nil {
 		return

@@ -1,12 +1,33 @@
 package display
 
 import (
+	"context"
+	"os"
 	"os/exec"
 	"strings"
 	"time"
+
+	"linux-wallpaperengine-gui/src/backend/internal/config"
 )
 
+func IsWaylandSession() bool {
+	return strings.EqualFold(os.Getenv("XDG_SESSION_TYPE"), "wayland") || os.Getenv("WAYLAND_DISPLAY") != ""
+}
+
 func GetScreens() ([]string, error) {
+	if IsWaylandSession() {
+		appConfig, err := config.ReadConfig()
+		if err == nil && appConfig.SyncNoctaliaColors {
+			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+			defer cancel()
+			if out, err := exec.CommandContext(ctx, "wayland-info").Output(); err == nil {
+				if screens := waylandOutputNames(string(out)); len(screens) > 0 {
+					return screens, nil
+				}
+			}
+		}
+	}
+
 	out, err := exec.Command("xrandr", "--query").Output()
 	if err != nil {
 		return nil, err
@@ -24,6 +45,25 @@ func GetScreens() ([]string, error) {
 	}
 
 	return screens, nil
+}
+
+func waylandOutputNames(info string) []string {
+	var names []string
+	var output bool
+	for _, line := range strings.Split(info, "\n") {
+		if strings.HasPrefix(line, "interface:") {
+			output = strings.HasPrefix(line, "interface: 'wl_output'")
+		}
+		if output {
+			if name, ok := strings.CutPrefix(strings.TrimSpace(line), "name:"); ok {
+				if name = strings.TrimSpace(name); name != "" {
+					names = append(names, name)
+				}
+				output = false
+			}
+		}
+	}
+	return names
 }
 
 func StartWatcher(callback func()) {

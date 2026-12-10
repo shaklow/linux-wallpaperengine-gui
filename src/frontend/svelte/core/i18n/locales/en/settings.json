@@ -103,6 +103,8 @@
 	"advanced": {
 		"useNativeWayland": "Use Native Wayland",
 		"useNativeWaylandDesc": "Run the GUI with native Wayland support (requires restart).",
+		"syncNoctaliaColors": "Sync Noctalia wallpaper colors",
+		"syncNoctaliaColorsDesc": "Set the preview as Noctalia 5's static wallpaper on Wayland before applying the live wallpaper. Enable wallpaper-based colors in Noctalia.",
 		"enableCustomArgs": "Enable Custom Arguments",
 		"customCommandArgs": "Custom Command Args",
 		"customCommandArgsDesc": "Pass raw arguments to the backend.",

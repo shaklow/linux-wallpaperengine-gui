@@ -94,8 +94,11 @@
 | Multi-Monitor Support | Choose which screen to apply wallpapers to |
 | Auto-Save & Auto-Run | Remembers and applies last used wallpaper on startup |
 | Native Wayland Support | Optional native Wayland mode for fixing scaling issues |
+| Noctalia Wallpaper Colors | Use the live wallpaper's preview for Noctalia's wallpaper-based palette |
 | Customizable Settings | Edit settings or raw JSON config |
 | System Tray | Minimize to tray for seamless background operation |
+
+To sync colors with Noctalia 5 on Wayland, enable wallpaper-based colors in Noctalia and turn on **Sync Noctalia wallpaper colors** in **Settings → Advanced** in the GUI. The GUI sets the preview image on each affected display before applying the live wallpaper. The preview remains as Noctalia's static wallpaper after the live wallpaper stops. Install `wayland-utils` if XWayland reports different display names from your compositor.
 
 ## MEMORY EFFICIENCY
 
