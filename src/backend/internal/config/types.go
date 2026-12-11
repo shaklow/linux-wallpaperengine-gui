@@ -67,7 +67,7 @@ type AppConfig struct {
 	CustomExecutableLocation string         `json:"customExecutableLocation,omitempty"`
 	WorkshopDir              string         `json:"workshopDir,omitempty"`
 	NativeWayland            bool           `json:"nativeWayland,omitempty"`
-	SyncNoctaliaColors       bool           `json:"syncNoctaliaColors"`
+	SyncNoctaliaColors       bool           `json:"syncNoctaliaColors"` // Also used for Denial. Keep the existing config key.
 	Autostart                bool           `json:"autostart"`
 	DynamicUiTheme           bool           `json:"dynamicUiTheme"`
 	DynamicSidebarTheme      bool           `json:"dynamicSidebarTheme"`

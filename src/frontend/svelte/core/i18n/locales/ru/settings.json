@@ -103,8 +103,8 @@
 	"advanced": {
 		"useNativeWayland": "Использовать Native Wayland",
 		"useNativeWaylandDesc": "Запускать GUI с поддержкой Wayland (требуется перезапуск).",
-		"syncNoctaliaColors": "Синхронизировать цвета обоев Noctalia",
-		"syncNoctaliaColorsDesc": "В Wayland изображение предпросмотра устанавливается как статические обои Noctalia 5 перед запуском живых обоев. Включите в Noctalia создание палитры из обоев.",
+		"syncNoctaliaColors": "Синхронизировать цвета обоев",
+		"syncNoctaliaColorsDesc": "В Wayland изображение предпросмотра живых обоев используется как статические обои в Noctalia 5 или Denial. Включите выбор цветов из обоев в настройках рабочего стола.",
 		"enableCustomArgs": "Включить дополнительные аргументы",
 		"customCommandArgs": "Параметры командной строки",
 		"customCommandArgsDesc": "Передать параметры движку обоев без изменений.",

@@ -2,22 +2,15 @@ package wallpaper
 
 import (
 	"context"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"linux-wallpaperengine-gui/src/backend/internal/logger"
 )
 
-type noctaliaWallpaper struct {
-	screen string
-	id     string
-}
-
 // Sync the stills before launching or handing off the live wallpapers.
-func syncNoctaliaWallpapers(wallpapers []noctaliaWallpaper) {
+func syncNoctaliaWallpapers(wallpapers []wallpaperPreview) {
 	if len(wallpapers) == 0 {
 		return
 	}
@@ -30,7 +23,7 @@ func syncNoctaliaWallpapers(wallpapers []noctaliaWallpaper) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	for _, wallpaper := range wallpapers {
-		preview := noctaliaPreviewPath(wallpaper.id)
+		preview := wallpaperPreviewPath(wallpaper.id)
 		if preview == "" {
 			continue
 		}
@@ -47,24 +40,4 @@ func syncNoctaliaWallpapers(wallpapers []noctaliaWallpaper) {
 			return
 		}
 	}
-}
-
-func noctaliaPreviewPath(id string) string {
-	dir := ResolveWallpaperDir(id)
-	project, err := readWallpaperProject(dir)
-	if err != nil {
-		return ""
-	}
-	preview := project.Preview
-	if preview == "" {
-		preview = "preview.jpg"
-	}
-	path, err := filepath.Abs(filepath.Join(dir, preview))
-	if err != nil {
-		return ""
-	}
-	if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
-		return path
-	}
-	return ""
 }

@@ -15,22 +15,30 @@ func IsWaylandSession() bool {
 }
 
 func GetScreens() ([]string, error) {
+	preferWayland := false
 	if IsWaylandSession() {
 		appConfig, err := config.ReadConfig()
-		if err == nil && appConfig.SyncNoctaliaColors {
-			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-			defer cancel()
-			if out, err := exec.CommandContext(ctx, "wayland-info").Output(); err == nil {
-				if screens := waylandOutputNames(string(out)); len(screens) > 0 {
-					return screens, nil
-				}
+		preferWayland = err == nil && appConfig.SyncNoctaliaColors
+	}
+	screens, _, err := GetScreensWithSource(preferWayland)
+	return screens, err
+}
+
+// GetScreensWithSource reports whether the names came from native Wayland outputs.
+func GetScreensWithSource(preferWayland bool) ([]string, bool, error) {
+	if preferWayland && IsWaylandSession() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		if out, err := exec.CommandContext(ctx, "wayland-info").Output(); err == nil {
+			if screens := waylandOutputNames(string(out)); len(screens) > 0 {
+				return screens, true, nil
 			}
 		}
 	}
 
 	out, err := exec.Command("xrandr", "--query").Output()
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 
 	lines := strings.Split(string(out), "\n")
@@ -44,7 +52,7 @@ func GetScreens() ([]string, error) {
 		}
 	}
 
-	return screens, nil
+	return screens, false, nil
 }
 
 func waylandOutputNames(info string) []string {

@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -49,7 +50,11 @@ func (service *Service) ApplyWallpapers() error {
 	engineInfo, detected := engine.Detect(executable)
 	service.processManager.SetControlSocketHandoff(detected && engineInfo.ControlSocket && engineInfo.Supports("control-socket"))
 
-	availableScreens, err := display.GetScreens()
+	syncColors := appConfig.SyncNoctaliaColors && display.IsWaylandSession()
+	denialSession := syncColors && slices.ContainsFunc(strings.Split(os.Getenv("XDG_CURRENT_DESKTOP"), ":"), func(desktop string) bool {
+		return strings.EqualFold(desktop, "Denial")
+	})
+	availableScreens, nativeOutputs, err := display.GetScreensWithSource(syncColors)
 	if err != nil {
 		return err
 	}
@@ -57,12 +62,11 @@ func (service *Service) ApplyWallpapers() error {
 	service.ensureScreensConfig(&appConfig, availableScreens)
 
 	activeScreens := service.getActiveScreens(appConfig, availableScreens)
-	syncNoctaliaColors := appConfig.SyncNoctaliaColors && display.IsWaylandSession()
-	if syncNoctaliaColors && (appConfig.Layer == "" || appConfig.Layer == "background") {
+	if syncColors && !denialSession && (appConfig.Layer == "" || appConfig.Layer == "background") {
 		// Noctalia's still occupies the background layer on layer-shell compositors.
 		appConfig.Layer = "bottom"
 	}
-	var noctaliaWallpapers []noctaliaWallpaper
+	var previews []wallpaperPreview
 
 	desiredWallpapers := []struct {
 		Screen  string
@@ -100,9 +104,9 @@ func (service *Service) ApplyWallpapers() error {
 				Args    []string
 				Command string
 			}{Screen: "__SPAN__", Exec: execPath, Args: args, Command: cmdStr})
-			if syncNoctaliaColors {
+			if syncColors {
 				for _, screenName := range screenNames {
-					noctaliaWallpapers = append(noctaliaWallpapers, noctaliaWallpaper{screenName, wallpaperID})
+					previews = append(previews, wallpaperPreview{screenName, wallpaperID})
 				}
 			}
 		}
@@ -120,13 +124,23 @@ func (service *Service) ApplyWallpapers() error {
 				Args    []string
 				Command string
 			}{Screen: screen.Name, Exec: execPath, Args: args, Command: cmdStr})
-			if syncNoctaliaColors {
-				noctaliaWallpapers = append(noctaliaWallpapers, noctaliaWallpaper{screen.Name, wallpaperID})
+			if syncColors {
+				previews = append(previews, wallpaperPreview{screen.Name, wallpaperID})
 			}
 		}
 	}
 
-	syncNoctaliaWallpapers(noctaliaWallpapers)
+	if denialSession {
+		if nativeOutputs {
+			if err := syncDenialWallpapers(previews); err != nil {
+				logger.Printf("Denial wallpaper color sync failed: %v", err)
+			}
+		} else if len(previews) > 0 {
+			logger.Printf("Denial wallpaper color sync needs native output names from wayland-info (wayland-utils)")
+		}
+	} else {
+		syncNoctaliaWallpapers(previews)
+	}
 	service.processManager.UpdateWallpapers(desiredWallpapers)
 
 	if appConfig.HookEnabled && appConfig.WallpaperChangeCommand != "" {
