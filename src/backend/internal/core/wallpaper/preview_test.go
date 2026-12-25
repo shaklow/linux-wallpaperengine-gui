@@ -24,12 +24,13 @@ func TestApplyWallpapersSyncsColorsBeforeStartingEngine(t *testing.T) {
 func testWallpaperColorSync(t *testing.T, desktop string) {
 	t.Helper()
 	root := t.TempDir()
-	oldConfigPath, oldWorkshopPath, oldEnginePath := config.ConfigPath, config.WorkshopPath, config.WallpaperEnginePath
+	oldConfigPath, oldWorkshopPath, oldEnginePath, oldExtraPaths := config.ConfigPath, config.WorkshopPath, config.WallpaperEnginePath, config.ExtraWallpaperPaths
 	config.ConfigPath = filepath.Join(root, "config.json")
 	config.WorkshopPath = root
 	config.WallpaperEnginePath = ""
+	config.ExtraWallpaperPaths = nil
 	t.Cleanup(func() {
-		config.ConfigPath, config.WorkshopPath, config.WallpaperEnginePath = oldConfigPath, oldWorkshopPath, oldEnginePath
+		config.ConfigPath, config.WorkshopPath, config.WallpaperEnginePath, config.ExtraWallpaperPaths = oldConfigPath, oldWorkshopPath, oldEnginePath, oldExtraPaths
 	})
 	t.Setenv("PATH", root)
 	t.Setenv("WAYLAND_DISPLAY", "wayland-test")
@@ -71,7 +72,7 @@ esac
 	}
 	enginePath := filepath.Join(root, "test-engine")
 	writeFile(enginePath, `#!/bin/sh
-[ "$1" != --whoareyou ] || exit 1
+[ "$1" != --version ] || exit 1
 if [ -n "$TEST_DENIAL_STATE" ]; then
   IFS= read -r state < "$TEST_DENIAL_STATE"
   printf 'state %s\n' "$state" >> "$TEST_CALL_LOG"
@@ -90,6 +91,8 @@ printf 'engine %s\n' "$*" >> "$TEST_CALL_LOG"
 	writeFile(previewPath, "preview", 0644)
 
 	appConfig := config.NewDefaultConfig()
+	appConfig.WorkshopDir = root
+	appConfig.SteamPaths = []string{t.TempDir()}
 	appConfig.SpanMode = true
 	appConfig.GlobalWallpaper = &id
 	appConfig.SyncNoctaliaColors = true

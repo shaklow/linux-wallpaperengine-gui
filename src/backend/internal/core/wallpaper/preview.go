@@ -1,6 +1,7 @@
 package wallpaper
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 )
@@ -8,6 +9,16 @@ import (
 type wallpaperPreview struct {
 	screen string
 	id     string
+}
+
+func readWallpaperProject(dir string) (WallpaperProjectData, error) {
+	var project WallpaperProjectData
+	data, err := os.ReadFile(filepath.Join(dir, "project.json"))
+	if err != nil {
+		return project, err
+	}
+	err = json.Unmarshal(data, &project)
+	return project, err
 }
 
 func wallpaperPreviewPath(id string) string {

@@ -108,7 +108,7 @@ jobs:
     if: needs.prepare.outputs.revision != ''
     permissions:
       contents: read
-    uses: ./.github/workflows/build-check.yml
+    uses: ./.github/workflows/ci.yml
     with:
       revision: ${{ needs.prepare.outputs.revision }}
 

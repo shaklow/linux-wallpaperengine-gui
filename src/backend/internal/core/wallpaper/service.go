@@ -2,6 +2,7 @@ package wallpaper
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"linux-wallpaperengine-gui/src/backend/internal/config"
 	"linux-wallpaperengine-gui/src/backend/internal/logger"
@@ -19,8 +21,10 @@ import (
 
 type Service struct {
 	processManager *process.Manager
-	applyMutex     sync.Mutex
 	wallpapers     map[string]WallpaperData
+	applyMu        sync.Mutex
+	applyWait      sync.WaitGroup
+	streamSeq      atomic.Int64
 }
 
 func NewService(processManager *process.Manager) *Service {
@@ -38,8 +42,13 @@ func (service *Service) KillWallpaperByFolderName(folderName string) {
 }
 
 func (service *Service) ApplyWallpapers() error {
-	service.applyMutex.Lock()
-	defer service.applyMutex.Unlock()
+	// Serialize applies: LoadWallpapers applies in the background while a user apply may arrive.
+	service.applyMu.Lock()
+	defer service.applyMu.Unlock()
+
+	if err := config.EnsureInitialized(); err != nil {
+		return err
+	}
 
 	appConfig, err := config.ReadConfig()
 	if err != nil {
@@ -47,8 +56,7 @@ func (service *Service) ApplyWallpapers() error {
 	}
 
 	executable := engine.ResolveExecutable(appConfig.CustomExecutableLocation)
-	engineInfo, detected := engine.Detect(executable)
-	service.processManager.SetControlSocketHandoff(detected && engineInfo.ControlSocket && engineInfo.Supports("control-socket"))
+	service.processManager.SetControlSocketHandoff(engine.Detect(executable))
 
 	syncColors := appConfig.SyncNoctaliaColors && display.IsWaylandSession()
 	denialSession := syncColors && slices.ContainsFunc(strings.Split(os.Getenv("XDG_CURRENT_DESKTOP"), ":"), func(desktop string) bool {
@@ -380,10 +388,9 @@ func (service *Service) buildWallpaperCommandInternal(appConfig config.AppConfig
 		}
 	}
 
-	if appConfig.WallpaperEngineDir != "" {
-		arguments = append(arguments, "--assets-dir", appConfig.WallpaperEngineDir+"/assets")
-	} else if config.WallpaperEnginePath != "" {
-		arguments = append(arguments, "--assets-dir", config.WallpaperEnginePath+"/assets")
+	_, wallpaperEnginePath := config.ResolvedPaths()
+	if wallpaperEnginePath != "" {
+		arguments = append(arguments, "--assets-dir", filepath.Join(wallpaperEnginePath, "assets"))
 	}
 
 	if appConfig.DumpStructure {
@@ -410,26 +417,23 @@ func (service *Service) buildWallpaperCommandInternal(appConfig config.AppConfig
 	return executable, arguments, cmdStr
 }
 
+// LoadWallpapers returns the list metadata. The wallpapers themselves come from StreamWallpapers.
 func (service *Service) LoadWallpapers() (map[string]interface{}, error) {
-	wallpapers, err := GetWallpapers()
-	if err != nil {
+	if err := config.EnsureInitialized(); err != nil {
 		return nil, err
 	}
-	service.applyMutex.Lock()
-	service.wallpapers = wallpapers
-	service.applyMutex.Unlock()
-
 	appConfig, _ := config.GetConfig()
+	workshopPath, wallpaperEnginePath := config.ResolvedPaths()
 	workshopPathValid := false
-	if config.WorkshopPath != "" {
-		if _, err := os.Stat(config.WorkshopPath); err == nil {
+	if workshopPath != "" {
+		if _, err := os.Stat(workshopPath); err == nil {
 			workshopPathValid = true
 		}
 	}
 
 	wallpaperEnginePathValid := false
-	if config.WallpaperEnginePath != "" {
-		if _, err := os.Stat(config.WallpaperEnginePath); err == nil {
+	if wallpaperEnginePath != "" {
+		if _, err := os.Stat(wallpaperEnginePath); err == nil {
 			wallpaperEnginePathValid = true
 		}
 	}
@@ -442,7 +446,7 @@ func (service *Service) LoadWallpapers() (map[string]interface{}, error) {
 
 	var initialWallpaper interface{}
 	if (appConfig.SpanMode || appConfig.CloneMode) && appConfig.GlobalWallpaper != nil {
-		if data, ok := wallpapers[*appConfig.GlobalWallpaper]; ok {
+		if data, ok := LookupWallpaper(*appConfig.GlobalWallpaper); ok {
 			initialWallpaper = map[string]interface{}{
 				"projectData": data.ProjectData,
 				"previewPath": data.PreviewPath,
@@ -454,7 +458,7 @@ func (service *Service) LoadWallpapers() (map[string]interface{}, error) {
 	if initialWallpaper == nil {
 		for _, screen := range appConfig.Screens {
 			if connectedSet[screen.Name] && screen.Wallpaper != nil {
-				if data, ok := wallpapers[*screen.Wallpaper]; ok {
+				if data, ok := LookupWallpaper(*screen.Wallpaper); ok {
 					initialWallpaper = map[string]interface{}{
 						"projectData": data.ProjectData,
 						"previewPath": data.PreviewPath,
@@ -466,21 +470,57 @@ func (service *Service) LoadWallpapers() (map[string]interface{}, error) {
 		}
 	}
 
-	if err := service.ApplyWallpapers(); err != nil {
-		logger.Printf("Failed to apply wallpapers in LoadWallpapers: %v", err)
-	}
-
 	return map[string]interface{}{
-		"wallpapers":               wallpapers,
 		"selectedWallpaper":        initialWallpaper,
 		"workshopPathValid":        workshopPathValid,
 		"wallpaperEnginePathValid": wallpaperEnginePathValid,
 	}, nil
 }
 
+// NextStreamID returns a new id for one wallpaper list stream.
+func (service *Service) NextStreamID() int64 {
+	return service.streamSeq.Add(1)
+}
+
+// StreamWallpapers scans every wallpaper and passes each batch to emit.
+// Once the scan succeeds, the saved wallpapers are applied in the background.
+func (service *Service) StreamWallpapers(emit func(batch map[string]WallpaperData) error) error {
+	wallpapers := make(map[string]WallpaperData)
+	err := ScanWallpapers(func(batch map[string]WallpaperData) error {
+		maps.Copy(wallpapers, batch)
+		return emit(batch)
+	})
+	if err != nil {
+		return err
+	}
+
+	service.applyMu.Lock()
+	service.wallpapers = wallpapers
+	service.applyMu.Unlock()
+	service.applyWait.Add(1)
+	go func() {
+		defer service.applyWait.Done()
+		if err := service.ApplyWallpapers(); err != nil {
+			logger.Printf("Failed to apply wallpapers in LoadWallpapers: %v", err)
+		}
+	}()
+	return nil
+}
+
+// WaitForApplies blocks until background applies from LoadWallpapers finish.
+// Callers that swap config paths (tests) must wait before restoring them,
+// or a late apply writes its snapshot to the restored path.
+func (service *Service) WaitForApplies() {
+	service.applyWait.Wait()
+}
+
 func (service *Service) StartPreview(wallpaperID string, geometry string) error {
 	if geometry == "" {
 		geometry = "0x0x1280x720"
+	}
+
+	if err := config.EnsureInitialized(); err != nil {
+		return err
 	}
 
 	appConfig, err := config.ReadConfig()
