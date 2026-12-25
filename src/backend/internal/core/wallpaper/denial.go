@@ -85,7 +85,9 @@ func syncDenialWallpapers(wallpapers []wallpaperPreview) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(temp.Name())
+	defer func() {
+		_ = os.Remove(temp.Name())
+	}()
 	writeErr := json.NewEncoder(temp).Encode(state)
 	closeErr := temp.Close()
 	if writeErr != nil {
